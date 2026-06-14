@@ -1,0 +1,25 @@
+services:
+  llm-wiki-api:
+    env_file:
+      - ../.env
+    build:
+      context: ..
+      dockerfile: docker/api.Dockerfile
+    ports:
+      - "8001:8001"
+    environment:
+      - LLM_PROVIDER=ollama
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-https://ollama.home.lab}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3:8b}
+      - OLLAMA_VERIFY_SSL=${OLLAMA_VERIFY_SSL:-false}
+      - ZENML_SERVER_URL=${ZENML_SERVER_URL:-https://zenml.home.lab}
+      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-https://mlflow.home.lab}
+      - MINIO_ENDPOINT=${MINIO_ENDPOINT:-s3.home.lab}
+      - MINIO_SECURE=${MINIO_SECURE:-true}
+      - MINIO_ACCESS_KEY=${MINIO_ACCESS_KEY}
+      - MINIO_SECRET_KEY=${MINIO_SECRET_KEY}
+      - MINIO_BUCKET=${MINIO_BUCKET:-llm-wiki-artifacts}
+    volumes:
+      - ../wiki:/app/wiki
+      - ../raw:/app/raw
+      - ../data:/app/data
