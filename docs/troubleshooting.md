@@ -1,92 +1,92 @@
-# Troubleshooting
+# Dépannage
 
 ## `zenml is not available`
 
-Use Poetry:
+Utiliser Poetry :
 
 ```bash
 poetry run zenml status
 ```
 
-The system Python may not have ZenML installed. This project expects commands to
-run through the Poetry environment.
+Le Python système peut ne pas avoir ZenML installé. Ce projet attend que les
+commandes soient exécutées via l'environnement Poetry.
 
-## Python Version Warning
+## Avertissement De Version Python
 
-The project requires:
+Le projet exige :
 
 ```text
 >=3.12,<3.13
 ```
 
-If Poetry says the active Python is unsupported, install Python 3.12 and let
-Poetry select it:
+Si Poetry indique que le Python actif n'est pas supporté, installez Python 3.12
+et laissez Poetry le sélectionner :
 
 ```bash
 poetry env use python3.12
 poetry install
 ```
 
-## ZenML Dashboard Shows No Logs
+## Le Dashboard ZenML N'Affiche Aucun Log
 
-Possible causes:
+Causes possibles :
 
-- The run was cached and did not execute fresh steps.
-- Step logs were disabled.
-- The ZenML server cannot read the artifact store.
+- Le run était mis en cache et n'a pas exécuté de nouvelles étapes.
+- Les logs d'étapes étaient désactivés.
+- Le serveur ZenML ne peut pas lire l'artifact store.
 
-The current pipelines disable cache and enable logs. If the dashboard still
-shows `Unable to locate credentials`, attach S3/MinIO credentials to the ZenML
-artifact store.
+Les pipelines actuels désactivent le cache et activent les logs. Si le
+dashboard affiche encore `Unable to locate credentials`, attachez les
+identifiants S3/MinIO à l'artifact store ZenML.
 
-## API Healthcheck Fails
+## La Vérification De Santé De L'API Échoue
 
-Check the container:
+Vérifier le conteneur :
 
 ```bash
 docker compose -f docker/docker-compose.yml ps
 docker compose -f docker/docker-compose.yml logs llm-wiki-api
 ```
 
-Check that the service is listening on port `9010`:
+Vérifier que le service écoute sur le port `9010` :
 
 ```bash
 curl http://localhost:9010/health
 ```
 
-## API Query Returns `No wiki pages available`
+## La Requête API Retourne `No wiki pages available`
 
-The API reads from `WIKI_DIR`, which defaults to:
+L'API lit depuis `WIKI_DIR`, qui vaut par défaut :
 
 ```text
 wiki
 ```
 
-If running in Docker, confirm the wiki directory is mounted:
+En cas d'exécution avec Docker, vérifiez que le répertoire wiki est monté :
 
 ```text
 ../wiki:/app/wiki
 ```
 
-Then run ingestion:
+Puis lancez l'ingestion :
 
 ```bash
 poetry run llm-wiki ingest
 ```
 
-## Ollama SSL Errors
+## Erreurs SSL Ollama
 
-For home-lab HTTPS with a custom certificate, set:
+Pour un endpoint HTTPS de homelab avec certificat personnalisé, définir :
 
 ```text
 OLLAMA_VERIFY_SSL=false
 ```
 
-Then restart the API or rerun the CLI command.
+Puis redémarrer l'API ou relancer la commande CLI.
 
-## MinIO Snapshot Fails
+## Le Snapshot MinIO Échoue
 
-Check:
+Vérifier :
 
 ```text
 MINIO_ENDPOINT
@@ -96,31 +96,30 @@ MINIO_SECURE
 MINIO_BUCKET
 ```
 
-The endpoint must point to the S3 API. If your MinIO browser console is
-`https://minio.home.lab`, the S3 API may be a different host such as
+L'endpoint doit pointer vers l'API S3. Si la console web MinIO est
+`https://minio.home.lab`, l'API S3 peut être sur un autre host, par exemple
 `https://s3.home.lab`.
 
-## Docker Build Fails at Poetry Install
+## Le Build Docker Échoue Pendant L'Installation Poetry
 
-The Dockerfile uses:
+Le Dockerfile utilise :
 
 ```bash
 poetry install --only main --no-root --no-ansi
 ```
 
-`--no-root` is intentional. The source is copied after dependency installation
-so Docker can cache dependencies without needing the app package present during
-the install layer.
+`--no-root` est intentionnel. Le code source est copié après l'installation des
+dépendances afin que Docker puisse mettre les dépendances en cache sans avoir
+besoin du package applicatif pendant cette couche d'installation.
 
-## Generated Wiki Pages Look Too Similar
+## Les Pages Wiki Générées Se Ressemblent Trop
 
-The ingestion renderer now writes concept-specific notes. If older pages still
-look duplicated, rerun:
+Le renderer d'ingestion écrit maintenant des notes spécifiques à chaque concept.
+Si d'anciennes pages semblent encore dupliquées, relancez :
 
 ```bash
 poetry run llm-wiki ingest
 ```
 
-The current update step also repairs existing wiki pages that match source
-concepts.
-
+L'étape de mise à jour actuelle répare aussi les pages wiki existantes qui
+correspondent aux concepts de la source.

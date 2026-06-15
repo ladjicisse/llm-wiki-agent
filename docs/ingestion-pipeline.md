@@ -1,114 +1,115 @@
-# Ingestion Pipeline
+# Pipeline D'Ingestion
 
-## Command
+## Commande
 
 ```bash
 poetry run llm-wiki ingest
 ```
 
-The CLI command calls `ingestion_pipeline()` from
+La commande CLI appelle `ingestion_pipeline()` depuis
 `pipelines/ingestion_pipeline.py`.
 
-## Pipeline Definition
+## Définition Du Pipeline
 
-The ZenML pipeline has two steps:
+Le pipeline ZenML contient deux étapes :
 
 ```text
 ingest_step
   -> log_result
 ```
 
-`ingest_step` delegates the real work to:
+`ingest_step` délègue le vrai travail à :
 
 ```python
 run_ingestion_graph(source_path=settings.raw_dir)
 ```
 
-Caching is disabled so each command performs a fresh ingestion run and emits
-fresh ZenML logs.
+Le cache est désactivé afin que chaque commande effectue une nouvelle ingestion
+et émette de nouveaux logs ZenML.
 
-## Supported Raw Files
+## Fichiers Bruts Pris En Charge
 
-The ingestion graph supports:
+Le graphe d'ingestion prend en charge :
 
 - `.md`
 - `.markdown`
 - `.txt`
 - `.pdf`
 
-When `settings.raw_dir` points to a directory, the graph recursively scans for
-supported files and skips paths containing `ingested`.
+Lorsque `settings.raw_dir` pointe vers un répertoire, le graphe recherche
+récursivement les fichiers compatibles et ignore les chemins contenant
+`ingested`.
 
-## Graph Steps
+## Étapes Du Graphe
 
 ### 1. `load_document`
 
-Reads raw documents and extracts text. PDF extraction uses `pypdf`.
+Lit les documents bruts et extrait le texte. L'extraction PDF utilise `pypdf`.
 
-Output includes:
+La sortie inclut :
 
-- document path
-- file name
+- chemin du document
+- nom du fichier
 - stem
 - extension
-- extracted text
-- character count
+- texte extrait
+- nombre de caractères
 
 ### 2. `summarize_document`
 
-Summarizes each document using Ollama through LangChain. If the LLM call fails,
-it falls back to an extractive summary from the first sentences.
+Résume chaque document avec Ollama via LangChain. Si l'appel au LLM échoue,
+l'étape bascule sur un résumé extractif basé sur les premières phrases.
 
 ### 3. `identify_concepts`
 
-Asks the LLM for 5 to 8 concept names. If the LLM call fails or returns invalid
-JSON, it falls back to keyword extraction.
+Demande au LLM 5 à 8 noms de concepts. Si l'appel au LLM échoue ou retourne un
+JSON invalide, l'étape bascule sur une extraction par mots-clés.
 
 ### 4. `update_wiki_page`
 
-Creates or updates Markdown pages in `wiki/`.
+Crée ou met à jour des pages Markdown dans `wiki/`.
 
-The page update is concept-specific:
+La mise à jour des pages est spécifique à chaque concept :
 
-- It extracts source excerpts related to the target concept.
-- It asks the LLM to write focused notes for that concept.
-- It falls back to source excerpts if the LLM call fails.
-- It updates existing matching wiki pages as well as newly identified concepts.
-- It adds related concept links in Obsidian-style syntax.
+- Elle extrait les passages source liés au concept cible.
+- Elle demande au LLM d'écrire des notes ciblées pour ce concept.
+- Elle bascule sur les extraits source si l'appel au LLM échoue.
+- Elle met à jour les pages wiki existantes correspondantes ainsi que les nouveaux concepts identifiés.
+- Elle ajoute des liens vers les concepts liés avec la syntaxe Obsidian.
 
-The generated section looks like:
+La section générée ressemble à ceci :
 
 ```markdown
 ## Ingestion 2026-06-15
 
 ### Source: source-file.md
 
-- Concept-specific note.
-- Another concept-specific note.
+- Note spécifique au concept.
+- Autre note spécifique au concept.
 
 ### Concepts liés
 
 [[other-page|Other Page]], [[another-page|Another Page]]
 ```
 
-Existing text before the generated `## Ingestion YYYY-MM-DD` section is
-preserved. Generated ingestion sections are replaced on each run to avoid
-duplicating stale content.
+Le texte existant avant la section générée `## Ingestion YYYY-MM-DD` est
+préservé. Les sections d'ingestion générées sont remplacées à chaque exécution
+afin d'éviter la duplication de contenu obsolète.
 
 ### 5. `snapshot_minio`
 
-Writes an ingestion snapshot JSON and uploads it to MinIO:
+Écrit un snapshot d'ingestion JSON et l'envoie vers MinIO :
 
 ```text
 minio://<bucket>/ingestion/<timestamp>.json
 ```
 
-The snapshot includes source path, summary, concepts, target pages, patches,
-result metadata, and timestamp.
+Le snapshot inclut le chemin source, le résumé, les concepts, les pages cibles,
+les patches, les métadonnées de résultat et l'horodatage.
 
 ### 6. `track_mlflow`
 
-Logs ingestion metadata to MLflow:
+Journalise les métadonnées d'ingestion dans MLflow :
 
 - `source_path`
 - `documents_loaded`
@@ -116,9 +117,9 @@ Logs ingestion metadata to MLflow:
 - `wiki_pages_updated`
 - `ingestion_snapshot.json`
 
-## Common Output
+## Sortie Courante
 
-The final result usually contains:
+Le résultat final contient généralement :
 
 ```text
 source_path

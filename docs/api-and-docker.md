@@ -1,36 +1,36 @@
-# API and Docker
+# API Et Docker
 
-## API Overview
+## Vue D'Ensemble De L'API
 
-The FastAPI application is defined in:
+L'application FastAPI est définie dans :
 
 ```text
 app/api/main.py
 ```
 
-It exposes:
+Elle expose :
 
 ```text
 GET  /health
 POST /query
 ```
 
-The API reads pages from `wiki/`, builds a prompt, and calls the configured
-Ollama model.
+L'API lit les pages depuis `wiki/`, construit un prompt et appelle le modèle
+Ollama configuré.
 
-## Run Locally With Poetry
+## Exécution Locale Avec Poetry
 
 ```bash
 poetry run uvicorn app.api.main:app --host 0.0.0.0 --port 9010
 ```
 
-Health check:
+Vérification de santé :
 
 ```bash
 curl http://localhost:9010/health
 ```
 
-Query:
+Requête :
 
 ```bash
 curl -X POST http://localhost:9010/query \
@@ -38,7 +38,7 @@ curl -X POST http://localhost:9010/query \
   -d '{"question":"Quelle est la différence entre LLM Wiki et RAG ?"}'
 ```
 
-## Response Shape
+## Format De Réponse
 
 ```json
 {
@@ -49,34 +49,34 @@ curl -X POST http://localhost:9010/query \
 }
 ```
 
-If the LLM call fails, the API returns an empty answer, keyword-matched
-`source_pages`, and the error message.
+Si l'appel au LLM échoue, l'API retourne une réponse vide, des `source_pages`
+trouvées par correspondance de mots-clés et le message d'erreur.
 
 ## Dockerfile
 
-The API Docker image is defined in:
+L'image Docker de l'API est définie dans :
 
 ```text
 docker/api.Dockerfile
 ```
 
-It:
+Elle :
 
-- starts from `python:3.12-slim`
-- installs Poetry
-- installs production dependencies from `poetry.lock`
-- copies `app/` and `pipelines/`
-- creates `wiki`, `raw`, and `data`
-- exposes port `9010`
-- runs `uvicorn app.api.main:app`
+- démarre depuis `python:3.12-slim`
+- installe Poetry
+- installe les dépendances de production depuis `poetry.lock`
+- copie `app/` et `pipelines/`
+- crée `wiki`, `raw` et `data`
+- expose le port `9010`
+- lance `uvicorn app.api.main:app`
 
-Build manually:
+Construire manuellement :
 
 ```bash
 docker build -f docker/api.Dockerfile -t llm-wiki-api:local .
 ```
 
-Run manually:
+Exécuter manuellement :
 
 ```bash
 docker run --rm -p 9010:9010 \
@@ -89,25 +89,25 @@ docker run --rm -p 9010:9010 \
 
 ## Docker Compose
 
-Compose file:
+Fichier Compose :
 
 ```text
 docker/docker-compose.yml
 ```
 
-Start:
+Démarrer :
 
 ```bash
 docker compose -f docker/docker-compose.yml up --build
 ```
 
-Stop:
+Arrêter :
 
 ```bash
 docker compose -f docker/docker-compose.yml down
 ```
 
-The compose service mounts:
+Le service Compose monte :
 
 ```text
 ../wiki -> /app/wiki
@@ -115,19 +115,19 @@ The compose service mounts:
 ../data -> /app/data
 ```
 
-This means the container uses the same local wiki files as the CLI.
+Cela signifie que le conteneur utilise les mêmes fichiers wiki locaux que la
+CLI.
 
-## Healthcheck
+## Vérification De Santé
 
-The Dockerfile healthcheck calls:
+La vérification de santé du Dockerfile appelle :
 
 ```text
 http://127.0.0.1:9010/health
 ```
 
-Expected response:
+Réponse attendue :
 
 ```json
 {"status":"ok"}
 ```
-

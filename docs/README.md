@@ -1,66 +1,67 @@
-# LLM Wiki Agent Documentation
+# Documentation LLM Wiki Agent
 
-LLM Wiki Agent builds and maintains a Markdown knowledge base from raw documents.
-It uses an LLM to summarize sources, identify concepts, update wiki pages, expose
-query endpoints, and track pipeline runs through ZenML, MLflow, and MinIO.
+LLM Wiki Agent construit et maintient une base de connaissances Markdown à
+partir de documents bruts. Il utilise un LLM pour résumer les sources,
+identifier les concepts, mettre à jour les pages wiki, exposer des endpoints de
+requête et tracer les exécutions de pipeline avec ZenML, MLflow et MinIO.
 
-## Documentation Map
+## Carte De La Documentation
 
-- [Architecture](architecture.md): system components and data flow.
-- [Setup](setup.md): local installation, configuration, and first commands.
-- [Ingestion Pipeline](ingestion-pipeline.md): raw document to wiki update flow.
-- [API and Docker](api-and-docker.md): FastAPI service, Dockerfile, and compose usage.
-- [Lint Pipeline](lint-pipeline.md): wiki quality checks and report generation.
-- [Observability](observability.md): ZenML, MLflow, and MinIO integration.
-- [Troubleshooting](troubleshooting.md): common errors and fixes.
+- [Architecture](architecture.md) : composants du système et flux de données.
+- [Configuration](setup.md) : installation locale, configuration et premières commandes.
+- [Pipeline D'Ingestion](ingestion-pipeline.md) : transformation d'un document brut en mise à jour wiki.
+- [API Et Docker](api-and-docker.md) : service FastAPI, Dockerfile et usage de Docker Compose.
+- [Pipeline De Lint](lint-pipeline.md) : contrôles qualité du wiki et génération du rapport.
+- [Observabilité](observability.md) : intégration ZenML, MLflow et MinIO.
+- [Dépannage](troubleshooting.md) : erreurs fréquentes et corrections.
 
-## Quick Start
+## Démarrage Rapide
 
-Install dependencies:
+Installer les dépendances :
 
 ```bash
 poetry install
 ```
 
-Configure `.env` from `.env.exemple`, then ingest raw documents:
+Configurer `.env` à partir de `.env.exemple`, puis ingérer les documents bruts :
 
 ```bash
 poetry run llm-wiki ingest
 ```
 
-Query the wiki:
+Interroger le wiki :
 
 ```bash
 poetry run llm-wiki query "Quelle est la différence entre LLM Wiki et RAG ?"
 ```
 
-Run wiki lint:
+Lancer le lint du wiki :
 
 ```bash
 poetry run llm-wiki lint
 ```
 
-Start the API container:
+Démarrer le conteneur API :
 
 ```bash
 docker compose -f docker/docker-compose.yml up --build
 ```
 
-Check the API:
+Vérifier l'API :
 
 ```bash
 curl http://localhost:9010/health
 ```
 
-## Main Directories
+## Répertoires Principaux
 
 ```text
-app/        Python application code
-pipelines/  ZenML pipelines
-raw/        Raw source documents
-wiki/       Generated Markdown wiki pages
-data/       Generated reports and local artifacts
-docker/     Dockerfile and compose definitions
-docs/       Project documentation
+app/        Code applicatif Python
+pipelines/  Pipelines ZenML
+raw/        Documents sources bruts
+wiki/       Pages wiki Markdown générées
+data/       Rapports générés et artifacts locaux
+docker/     Dockerfile et définitions Compose
+docs/       Documentation du projet
 ```
 

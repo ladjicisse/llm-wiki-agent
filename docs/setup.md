@@ -1,34 +1,34 @@
-# Setup
+# Configuration
 
-## Requirements
+## Prérequis
 
 - Python `>=3.12,<3.13`
 - Poetry
-- Docker, if running the API container
-- Access to the configured Ollama, ZenML, MLflow, and MinIO services
+- Docker, si vous exécutez le conteneur API
+- Accès aux services configurés Ollama, ZenML, MLflow et MinIO
 
-## Install Dependencies
+## Installer Les Dépendances
 
 ```bash
 poetry install
 ```
 
-Confirm the Poetry environment:
+Vérifier l'environnement Poetry :
 
 ```bash
 poetry env info
 poetry run python --version
 ```
 
-## Configure Environment
+## Configurer L'Environnement
 
-Copy the example environment file:
+Copier le fichier d'environnement d'exemple :
 
 ```bash
 cp .env.exemple .env
 ```
 
-Then set values for your environment:
+Puis définir les valeurs adaptées à votre environnement :
 
 ```text
 APP_ENV=local
@@ -57,24 +57,24 @@ RAW_DIR=raw
 DATA_DIR=data
 ```
 
-Do not commit `.env`. It contains credentials.
+Ne commitez pas `.env`. Il contient des identifiants.
 
-## ZenML Login
+## Connexion ZenML
 
-Login to your ZenML server:
+Se connecter au serveur ZenML :
 
 ```bash
 poetry run zenml login https://zenml.home.lab
 ```
 
-Check the active stack:
+Vérifier la stack active :
 
 ```bash
 poetry run zenml stack list
 poetry run zenml stack describe homelab-stack
 ```
 
-The expected stack for the full workflow has:
+La stack attendue pour le workflow complet contient :
 
 ```text
 artifact_store: minio-store
@@ -82,28 +82,28 @@ experiment_tracker: mlflow-tracker
 orchestrator: local-orchestrator
 ```
 
-## First Ingestion
+## Première Ingestion
 
-Place Markdown, text, or PDF files under `raw/`, for example:
+Placer des fichiers Markdown, texte ou PDF sous `raw/`, par exemple :
 
 ```text
 raw/articles/example.md
 ```
 
-Run:
+Exécuter :
 
 ```bash
 poetry run llm-wiki ingest
 ```
 
-Expected result:
+Résultat attendu :
 
-- Markdown pages are created or updated in `wiki/`.
-- A ZenML run appears for `ingestion_pipeline`.
-- A snapshot is uploaded to MinIO.
-- An MLflow run is logged.
+- Les pages Markdown sont créées ou mises à jour dans `wiki/`.
+- Un run ZenML apparaît pour `ingestion_pipeline`.
+- Un snapshot est envoyé vers MinIO.
+- Un run MLflow est journalisé.
 
-## Query
+## Requête
 
 ```bash
 poetry run llm-wiki query "Quelle est la différence entre LLM Wiki et RAG ?"
@@ -115,7 +115,7 @@ poetry run llm-wiki query "Quelle est la différence entre LLM Wiki et RAG ?"
 poetry run llm-wiki lint
 ```
 
-The lint report is written to:
+Le rapport de lint est écrit dans :
 
 ```text
 data/wiki_lint_report.md

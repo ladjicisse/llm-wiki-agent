@@ -1,13 +1,13 @@
-# Observability
+# Observabilité
 
 ## ZenML
 
-ZenML tracks pipeline runs for:
+ZenML trace les runs de pipeline pour :
 
 - `ingestion_pipeline`
 - `lint_pipeline`
 
-Useful commands:
+Commandes utiles :
 
 ```bash
 poetry run zenml status
@@ -16,7 +16,7 @@ poetry run zenml pipeline list
 poetry run zenml pipeline runs list --pipeline_name contains:ingestion_pipeline --sort_by desc:created
 ```
 
-The expected active stack is:
+La stack active attendue est :
 
 ```text
 homelab-stack
@@ -25,36 +25,37 @@ homelab-stack
   orchestrator: local-orchestrator
 ```
 
-## ZenML Logs
+## Logs ZenML
 
-Pipeline and step logs are explicitly enabled in the current pipelines:
+Les logs de pipeline et d'étapes sont explicitement activés dans les pipelines
+actuels :
 
 ```python
 @step(enable_cache=False, enable_step_logs=True)
 @pipeline(enable_cache=False, enable_pipeline_logs=True)
 ```
 
-If the dashboard shows `Unable to locate credentials`, the ZenML server cannot
-read artifacts from the S3/MinIO artifact store. Attach credentials to the
-artifact store through a ZenML secret or service connector.
+Si le dashboard affiche `Unable to locate credentials`, le serveur ZenML ne peut
+pas lire les artifacts depuis l'artifact store S3/MinIO. Attachez des
+identifiants à l'artifact store via un secret ZenML ou un service connector.
 
 ## MLflow
 
-The ingestion graph logs a run named:
+Le graphe d'ingestion journalise un run nommé :
 
 ```text
 ingest-wiki-document
 ```
 
-It logs:
+Il journalise :
 
-- source path
-- number of loaded documents
-- number of identified concepts
-- number of updated wiki pages
-- ingestion snapshot JSON
+- chemin source
+- nombre de documents chargés
+- nombre de concepts identifiés
+- nombre de pages wiki mises à jour
+- snapshot JSON d'ingestion
 
-The tracking URI comes from:
+L'URI de tracking vient de :
 
 ```text
 MLFLOW_TRACKING_URI
@@ -62,13 +63,13 @@ MLFLOW_TRACKING_URI
 
 ## MinIO
 
-The ingestion snapshot is uploaded to:
+Le snapshot d'ingestion est envoyé vers :
 
 ```text
 minio://<MINIO_BUCKET>/ingestion/<timestamp>.json
 ```
 
-The app uses:
+L'application utilise :
 
 ```text
 MINIO_ENDPOINT
@@ -78,12 +79,12 @@ MINIO_SECURE
 MINIO_BUCKET
 ```
 
-For S3-compatible MinIO deployments, the endpoint should be the S3 API endpoint,
-not the browser console endpoint.
+Pour les déploiements MinIO compatibles S3, l'endpoint doit être celui de l'API
+S3, pas celui de la console web.
 
 ## Ollama
 
-LLM calls use `langchain-ollama`:
+Les appels LLM utilisent `langchain-ollama` :
 
 ```text
 OLLAMA_BASE_URL
@@ -92,6 +93,6 @@ OLLAMA_MODEL_TEMPERATURE
 OLLAMA_VERIFY_SSL
 ```
 
-Set `OLLAMA_VERIFY_SSL=false` for local home-lab HTTPS endpoints with custom or
-self-signed certificates.
+Définissez `OLLAMA_VERIFY_SSL=false` pour les endpoints HTTPS de homelab qui
+utilisent des certificats personnalisés ou auto-signés.
 

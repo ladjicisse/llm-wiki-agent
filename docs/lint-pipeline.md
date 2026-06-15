@@ -1,16 +1,16 @@
-# Lint Pipeline
+# Pipeline De Lint
 
-## Command
+## Commande
 
 ```bash
 poetry run llm-wiki lint
 ```
 
-The CLI command calls `lint_pipeline()` from `pipelines/lint_pipeline.py`.
+La commande CLI appelle `lint_pipeline()` depuis `pipelines/lint_pipeline.py`.
 
-## Checks
+## Vérifications
 
-The lint pipeline loads all Markdown wiki pages and runs:
+Le pipeline de lint charge toutes les pages wiki Markdown et exécute :
 
 ```text
 load_wiki_pages
@@ -21,50 +21,53 @@ load_wiki_pages
   -> render_markdown_report
 ```
 
-## Broken Links
+## Liens Cassés
 
-Markdown links are scanned with:
+Les liens Markdown sont analysés avec :
 
 ```markdown
 [label](target)
 ```
 
-External `http`, `https`, and `mailto` links are ignored. Local links are
-resolved against `settings.wiki_dir`.
+Les liens externes `http`, `https` et `mailto` sont ignorés. Les liens locaux
+sont résolus par rapport à `settings.wiki_dir`.
 
-## Duplicate Pages
+## Pages Dupliquées
 
-Pages are normalized by removing Markdown syntax and whitespace differences.
-Identical normalized content is reported as a duplicate group.
+Les pages sont normalisées en retirant la syntaxe Markdown et les différences
+d'espaces. Les contenus normalisés identiques sont signalés comme groupe de
+doublons.
 
-## Orphan Concepts
+## Concepts Orphelins
 
-The pipeline extracts candidate terms from headings and body text, then reports
-terms that are mentioned repeatedly but do not have a matching wiki page.
+Le pipeline extrait des termes candidats depuis les titres et le corps du texte,
+puis signale les termes mentionnés plusieurs fois mais sans page wiki
+correspondante.
 
 ## Contradictions
 
-Pages with enough term overlap are compared by the configured LLM. If the model
-indicates a contradiction, it is included in the report.
+Les pages avec suffisamment de termes en commun sont comparées par le LLM
+configuré. Si le modèle indique une contradiction, elle est incluse dans le
+rapport.
 
-## Report
+## Rapport
 
-The report is written to:
+Le rapport est écrit dans :
 
 ```text
 data/wiki_lint_report.md
 ```
 
-It includes:
+Il inclut :
 
-- broken links
-- duplicates
+- liens cassés
+- doublons
 - contradictions
-- orphan concepts
+- concepts orphelins
 
 ## Notes
 
-Contradiction detection depends on Ollama. If the LLM is unavailable, the
-pipeline silently skips contradiction candidates and continues with the other
-checks.
+La détection des contradictions dépend d'Ollama. Si le LLM est indisponible, le
+pipeline ignore silencieusement les candidats à contradiction et poursuit les
+autres vérifications.
 
