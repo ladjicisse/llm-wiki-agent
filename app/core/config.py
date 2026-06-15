@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen3:8b"
     ollama_model_temperature: float = 0.7
     ollama_verify_ssl: bool = True
+    ollama_verify_ssl: bool = True
     
     zenml_server_url: str
     

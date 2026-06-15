@@ -125,12 +125,16 @@ def update_wiki_page(state: WikiState) -> dict[str, Any]:
     wiki_fs = WikiFileSystem()
     patches = {}
     documents = state.documents or []
-    concepts = state.concepts or [_concept_from_source(state.source_path or "document")]
+    concepts = _concepts_to_update(
+        wiki_fs,
+        documents,
+        state.concepts or [_concept_from_source(state.source_path or "document")],
+    )
 
     for concept in concepts:
         page = _slugify(concept) + ".md"
         current = _load_existing_page(wiki_fs, page)
-        content = _render_wiki_update(concept, current, documents)
+        content = _render_wiki_update(concept, current, documents, concepts)
         wiki_fs.save_page(page, content)
         patches[page] = {
             "concept": concept,
@@ -143,6 +147,45 @@ def update_wiki_page(state: WikiState) -> dict[str, Any]:
         "patches": patches,
         "result": {**state.result, "wiki_pages_updated": len(patches)},
     }
+
+
+def _concepts_to_update(
+    wiki_fs: WikiFileSystem,
+    documents: list[dict[str, Any]],
+    concepts: list[str],
+) -> list[str]:
+    """Update new concepts plus existing concept pages that match the source."""
+    selected = _dedupe_concepts(concepts)
+    text = "\n\n".join(document["text"] for document in documents)
+
+    for page in _existing_wiki_pages(wiki_fs):
+        concept = _concept_from_page(page)
+        if concept and _concept_excerpts(concept, text, max_sentences=1):
+            selected.append(concept)
+
+    return _dedupe_concepts(selected)
+
+
+def _existing_wiki_pages(wiki_fs: WikiFileSystem) -> list[str]:
+    try:
+        return sorted(wiki_fs.list_pages(""))
+    except FileNotFoundError:
+        return []
+
+
+def _concept_from_page(page: str) -> str:
+    return Path(page).stem.replace("-", " ").replace("_", " ").title()
+
+
+def _dedupe_concepts(concepts: list[str]) -> list[str]:
+    deduped = []
+    seen = set()
+    for concept in concepts:
+        key = _slugify(concept)
+        if key and key not in seen:
+            deduped.append(concept)
+            seen.add(key)
+    return deduped
 
 
 def snapshot_minio(state: WikiState) -> dict[str, Any]:
@@ -359,10 +402,13 @@ def _clean_concepts(values: list[Any]) -> list[str]:
     return concepts[:8]
 
 
-def _render_wiki_update(concept: str, current: str, documents: list[dict[str, Any]]) -> str:
-    title = current.strip() or f"# {concept}\n"
-    if not title.startswith("#"):
-        title = f"# {concept}\n\n{title}"
+def _render_wiki_update(
+    concept: str,
+    current: str,
+    documents: list[dict[str, Any]],
+    concepts: list[str] | None = None,
+) -> str:
+    base_content = _base_page_content(concept, current)
 
     update_lines = [
         "",
@@ -370,16 +416,130 @@ def _render_wiki_update(concept: str, current: str, documents: list[dict[str, An
         "",
     ]
     for document in documents:
+        note = _concept_note(concept, document)
         update_lines.extend(
             [
                 f"### Source: {document['name']}",
                 "",
-                document.get("summary") or _extractive_summary(document["text"]),
+                note,
                 "",
             ]
         )
 
-    return title.rstrip() + "\n\n" + "\n".join(update_lines).rstrip() + "\n"
+    related = _related_concepts(concept, concepts or [])
+    if related:
+        update_lines.extend(["### Concepts liés", "", ", ".join(related), ""])
+
+    return base_content.rstrip() + "\n\n" + "\n".join(update_lines).rstrip() + "\n"
+
+
+def _base_page_content(concept: str, current: str) -> str:
+    """Keep curated page text, but replace generated ingestion sections."""
+    existing = current.strip()
+    if not existing:
+        return f"# {concept}\n"
+
+    if not existing.startswith("#"):
+        existing = f"# {concept}\n\n{existing}"
+
+    return re.split(r"\n## Ingestion \d{4}-\d{2}-\d{2}\b", existing, maxsplit=1)[0]
+
+
+def _concept_note(concept: str, document: dict[str, Any]) -> str:
+    excerpts = _concept_excerpts(concept, document["text"])
+    fallback = _fallback_concept_note(concept, excerpts)
+    llm_note = _llm_concept_note(concept, document, excerpts)
+    return llm_note or fallback
+
+
+def _llm_concept_note(
+    concept: str,
+    document: dict[str, Any],
+    excerpts: list[str],
+) -> str | None:
+    if not excerpts:
+        return None
+
+    prompt = (
+        "Tu mets à jour une page wiki dédiée à un seul concept.\n"
+        f"Concept: {concept}\n"
+        f"Source: {document['name']}\n\n"
+        "À partir des extraits ci-dessous, écris en français 3 à 5 puces Markdown "
+        "spécifiques à ce concept. N'inclus pas de titre. Ne résume pas tout le document. "
+        "Si les extraits ne contiennent rien de substantiel sur ce concept, réponds exactement: "
+        "Aucune information spécifique.\n\n"
+        + "\n".join(f"- {excerpt}" for excerpt in excerpts)
+    )
+    response = _invoke_llm(prompt)
+    if not response:
+        return None
+
+    note = _strip_code_fences(response).strip()
+    if not note or "aucune information spécifique" in note.casefold():
+        return None
+    return note
+
+
+def _fallback_concept_note(concept: str, excerpts: list[str]) -> str:
+    if not excerpts:
+        return (
+            f"Aucune information spécifique sur **{concept}** n'a été trouvée dans cette source."
+        )
+    return "\n".join(f"- {excerpt}" for excerpt in excerpts)
+
+
+def _concept_excerpts(concept: str, text: str, max_sentences: int = 5) -> list[str]:
+    terms = _concept_terms(concept)
+    if not terms:
+        return []
+
+    sentences = [
+        sentence.strip()
+        for sentence in re.split(r"(?<=[.!?])\s+|\n{2,}", text.strip())
+        if sentence.strip()
+    ]
+    scored = []
+    concept_phrase = concept.casefold().replace("-", " ")
+    for index, sentence in enumerate(sentences):
+        normalized = re.sub(r"[^a-zA-Z0-9À-ÖØ-öø-ÿ]+", " ", sentence.casefold())
+        score = sum(1 for term in terms if term in normalized)
+        if concept_phrase in normalized:
+            score += 3
+        if score:
+            scored.append((score, index, sentence))
+
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    selected = sorted(scored[:max_sentences], key=lambda item: item[1])
+    return [_trim_sentence(sentence) for _, _, sentence in selected]
+
+
+def _concept_terms(concept: str) -> set[str]:
+    raw_terms = re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ0-9]{2,}", concept.casefold())
+    terms = {term for term in raw_terms if term not in STOPWORDS}
+    expanded = set(terms)
+    for term in terms:
+        if term.endswith("ing") and len(term) > 5:
+            expanded.add(term[:-3])
+        if term.endswith("s") and len(term) > 4:
+            expanded.add(term[:-1])
+    return expanded
+
+
+def _trim_sentence(sentence: str, max_chars: int = 500) -> str:
+    sentence = re.sub(r"\s+", " ", sentence).strip()
+    if len(sentence) <= max_chars:
+        return sentence
+    return sentence[: max_chars - 1].rstrip() + "…"
+
+
+def _related_concepts(concept: str, concepts: list[str]) -> list[str]:
+    links = []
+    concept_key = concept.casefold()
+    for other in concepts:
+        if other.casefold() == concept_key:
+            continue
+        links.append(f"[[{_slugify(other)}|{other}]]")
+    return links[:5]
 
 
 def _load_existing_page(wiki_fs: WikiFileSystem, page: str) -> str:
