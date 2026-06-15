@@ -12,37 +12,11 @@ from rich.console import Console
 from app.core.config import settings
 from app.core.models import WikiState
 from app.tools.wiki_fs import WikiFileSystem
+from app.utils.common import STOPWORDS, extract_candidate_terms, slugify
 
 console = Console()
 
 SUPPORTED_EXTENSIONS = {".md", ".markdown", ".txt", ".pdf"}
-STOPWORDS = {
-    "avec",
-    "dans",
-    "des",
-    "du",
-    "elle",
-    "est",
-    "les",
-    "leur",
-    "mais",
-    "mes",
-    "par",
-    "pas",
-    "plus",
-    "pour",
-    "que",
-    "qui",
-    "sur",
-    "the",
-    "and",
-    "for",
-    "from",
-    "this",
-    "that",
-    "une",
-    "vous",
-}
 
 
 def load_document(state: WikiState) -> dict[str, Any]:
@@ -111,7 +85,7 @@ def identify_concepts(state: WikiState) -> dict[str, Any]:
     concept_source = state.raw_text or state.summary or ""
     llm_concepts = _llm_concepts(concept_source)
     concepts = llm_concepts or _keyword_concepts(concept_source)
-    target_pages = [_slugify(concept) + ".md" for concept in concepts]
+    target_pages = [slugify(concept) + ".md" for concept in concepts]
 
     return {
         "concepts": concepts,
@@ -132,7 +106,7 @@ def update_wiki_page(state: WikiState) -> dict[str, Any]:
     )
 
     for concept in concepts:
-        page = _slugify(concept) + ".md"
+        page = slugify(concept) + ".md"
         current = _load_existing_page(wiki_fs, page)
         content = _render_wiki_update(concept, current, documents, concepts)
         wiki_fs.save_page(page, content)
@@ -181,7 +155,7 @@ def _dedupe_concepts(concepts: list[str]) -> list[str]:
     deduped = []
     seen = set()
     for concept in concepts:
-        key = _slugify(concept)
+        key = slugify(concept)
         if key and key not in seen:
             deduped.append(concept)
             seen.add(key)
@@ -538,7 +512,7 @@ def _related_concepts(concept: str, concepts: list[str]) -> list[str]:
     for other in concepts:
         if other.casefold() == concept_key:
             continue
-        links.append(f"[[{_slugify(other)}|{other}]]")
+        links.append(f"[[{slugify(other)}|{other}]]")
     return links[:5]
 
 
@@ -547,11 +521,6 @@ def _load_existing_page(wiki_fs: WikiFileSystem, page: str) -> str:
         return wiki_fs.load_page(page)
     except FileNotFoundError:
         return ""
-
-
-def _slugify(value: str) -> str:
-    slug = re.sub(r"[^a-zA-Z0-9À-ÖØ-öø-ÿ]+", "-", value.strip().lower())
-    return slug.strip("-") or "document"
 
 
 def _concept_from_source(source_path: str) -> str:

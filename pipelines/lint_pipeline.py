@@ -12,46 +12,10 @@ from zenml import pipeline, step
 from app.core.config import settings
 from app.core.llm import get_llm
 from app.tools.wiki_fs import WikiFileSystem
-
-STOPWORDS = {
-    "avec",
-    "dans",
-    "des",
-    "du",
-    "elle",
-    "est",
-    "les",
-    "leur",
-    "mais",
-    "mes",
-    "par",
-    "pas",
-    "plus",
-    "pour",
-    "que",
-    "qui",
-    "sur",
-    "the",
-    "and",
-    "for",
-    "from",
-    "this",
-    "that",
-    "une",
-    "vous",
-    "une",
-    "with",
-    "not",
-    "have",
-    "has",
-    "would",
-    "could",
-    "should",
-}
-
-LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
-HEADING_PATTERN = re.compile(r"^\s*#+\s*(.+)$", re.MULTILINE)
-WORD_PATTERN = re.compile(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9-]{3,}")
+from app.utils.common import (HEADING_PATTERN, LINK_PATTERN, STOPWORDS,
+                              WORD_PATTERN, normalize_text, slugify,
+                              term_overlap)
+from app.utils.pipeline_utils import log_result
 
 
 @step(enable_cache=False, enable_step_logs=True)
@@ -104,14 +68,14 @@ def find_duplicate_pages(pages: dict[str, str]) -> dict[str, Any]:
 
 @step(enable_cache=False, enable_step_logs=True)
 def find_orphan_concepts(pages: dict[str, str]) -> dict[str, Any]:
-    existing_slugs = { _slugify(Path(page).stem) for page in pages }
+    existing_slugs = { slugify(Path(page).stem) for page in pages }
     mention_counts: Counter[str] = Counter()
     display_names: dict[str, str] = {}
 
     for content in pages.values():
         candidates = _extract_candidate_terms(content)
         for term in candidates:
-            slug = _slugify(term)
+            slug = slugify(term)
             if slug and slug not in existing_slugs:
                 mention_counts[slug] += 1
                 display_names[slug] = term
@@ -131,7 +95,7 @@ def find_contradictions(pages: dict[str, str]) -> dict[str, Any]:
     candidates: list[tuple[str, str, str]] = []
 
     for (page_a, content_a), (page_b, content_b) in combinations(page_items, 2):
-        overlap = _term_overlap(content_a, content_b)
+        overlap = term_overlap(content_a, content_b)
         if overlap >= 6:
             candidates.append((page_a, content_a, page_b))
 
@@ -214,9 +178,6 @@ def render_markdown_report(
     return {"report_path": report_path, "report_lines": report_lines}
 
 
-@step(enable_cache=False, enable_step_logs=True)
-def log_result(result: dict[str, Any]) -> None:
-    print(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 @pipeline(enable_cache=False, enable_pipeline_logs=True)
@@ -232,16 +193,7 @@ def lint_pipeline():
 
 
 def _normalize_text(text: str) -> str:
-    text = LINK_PATTERN.sub("", text)
-    text = HEADING_PATTERN.sub("", text)
-    text = re.sub(r"[`*_>#+\-]{1,}", " ", text)
-    text = re.sub(r"\s+", " ", text).strip().lower()
-    return text
-
-
-def _slugify(value: str) -> str:
-    cleaned = re.sub(r"[^a-zA-Z0-9À-ÿ]+", "-", value).strip("-_").lower()
-    return cleaned
+    return normalize_text(text)
 
 
 def _extract_candidate_terms(text: str) -> list[str]:
@@ -259,12 +211,6 @@ def _extract_candidate_terms(text: str) -> list[str]:
             candidates[normalized] += 1
 
     return [term.title() for term, _ in candidates.most_common(20)]
-
-
-def _term_overlap(a: str, b: str) -> int:
-    terms_a = {term for term in WORD_PATTERN.findall(a.lower()) if term not in STOPWORDS}
-    terms_b = {term for term in WORD_PATTERN.findall(b.lower()) if term not in STOPWORDS}
-    return len(terms_a & terms_b)
 
 
 def _build_contradiction_prompt(page_a: str, content_a: str, page_b: str, content_b: str) -> str:

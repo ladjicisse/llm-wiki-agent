@@ -7,7 +7,7 @@ from rich.console import Console
 
 from app.core.config import settings
 from app.core.llm import get_llm
-from app.tools.wiki_fs import WikiFileSystem
+from app.utils.wiki_utils import load_wiki_pages
 from pipelines.ingestion_pipeline import ingestion_pipeline
 from pipelines.lint_pipeline import lint_pipeline
 
@@ -24,7 +24,7 @@ def ingest():
 @app.command()
 def query(question: str):
     console.print(f"[bold blue]Question:[/bold blue] {question}...")
-    pages = _load_wiki_pages()
+    pages = load_wiki_pages()
     prompt = _build_prompt(question, pages)
     answer = _invoke_llm(question, pages, prompt)
     
@@ -85,22 +85,6 @@ def _build_prompt(question, pages):
     
     return prompt
 
-def _load_wiki_pages():
-    wiki_fs = WikiFileSystem()
-
-    # Load all wiki markdown files
-    try:
-        pages = {}
-        for page in wiki_fs.list_pages(""):
-            try:
-                pages[page] = wiki_fs.load_page(page)
-            except FileNotFoundError:
-                continue
-    except FileNotFoundError:
-        console.print("[red]No wiki pages found. Run ingest first.[/red]")
-        raise typer.Exit(code=1)
-    return pages
-    
 
 if __name__ == "__main__":
     app()
